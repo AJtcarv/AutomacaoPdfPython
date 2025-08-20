@@ -26,45 +26,58 @@ def main():
         ws['C1'] = 'File Name'
         ws['D1'] = 'Status'
 
-    except Exception as e:
-        print(f"Não foi possivel criar arquivo Excel: {e}")
+   
 
-    last_empty_line = 1
-    while ws['A' + str(last_empty_line)].value is not None:
-        last_empty_line += 1
+        last_empty_line = 1
+        while ws['A' + str(last_empty_line)].value is not None:
+            last_empty_line += 1
+
+    except Exception as e:
+        print(f"Couldn't create Excel file: {e}")
 
     for file in files:
-        with pdfplumber.open(directory + "/" + file) as pdf:
-            first_page = pdf.pages[0]
-            pdf_text = first_page.extract_text()
+        try:
+            with pdfplumber.open(directory + "/" + file) as pdf:
+                first_page = pdf.pages[0]
+                pdf_text = first_page.extract_text()
 
-        inv_number_re_pattern = r'INVOICE #(\d+)'
-        inv_date_re_pattern = r'DATE (\d{2}/\d{2}/\d{4})'
+            inv_number_re_pattern = r'INVOICE #(\d+)'
+            inv_date_re_pattern = r'DATE (\d{2}/\d{2}/\d{4})'
 
-        match_number = re.search(inv_number_re_pattern, pdf_text)
-        match_date = re.search(inv_date_re_pattern, pdf_text) 
-        if match_number:
-            invoice_number = match_number.group(1)
-            ws['A{}'.format(last_empty_line)] = invoice_number
-        else: 
-            ws['A{}'.format(last_empty_line)] = "couldn't find invoice number"
+            match_number = re.search(inv_number_re_pattern, pdf_text)
+            match_date = re.search(inv_date_re_pattern, pdf_text) 
+            if match_number:
+                invoice_number = match_number.group(1)
+                ws['A{}'.format(last_empty_line)] = invoice_number
+            else: 
+                ws['A{}'.format(last_empty_line)] = "couldn't find invoice number"
 
-        if match_date:
-            invoice_date = match_date.group(1)
-            ws['B{}'.format(last_empty_line)] = invoice_date
-        else:
-            ws['B{}'.format(last_empty_line)] = "couldn't find invoice date"
+            if match_date:
+                invoice_date = match_date.group(1)
+                ws['B{}'.format(last_empty_line)] = invoice_date
+            else:
+                ws['B{}'.format(last_empty_line)] = "couldn't find invoice date"
+            
+            ws['C{}'.format(last_empty_line)] = file
+            ws['D{}'.format(last_empty_line)] = "Completed"
+
+            last_empty_line += 1
+            
+        except Exception as e:
+            print(f"Couldn't crate Excel file: {e}")
+
+    
+    try:
+        full_now = str(datetime.now()).replace(":", "-")
+        dot_index = full_now.index(".")
+        now = full_now[:dot_index]
+
+        wb.save("Ivoices - {}.xlsx".format(now))
+
+    except Exception as e:
+        print(f"It wasn't possible save Excel file: {e}")
+
         
-        ws['C{}'.format(last_empty_line)] = file
-        ws['D{}'.format(last_empty_line)] = "Completed"
-
-        last_empty_line += 1
-
-    full_now = str(datetime.now()).replace(":", "-")
-    dot_index = full_now.index(".")
-    now = full_now[:dot_index]
-
-    wb.save("Ivoices - {}.xlsx".format(now))
 
 
 
