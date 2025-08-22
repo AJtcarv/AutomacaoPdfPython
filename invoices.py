@@ -3,38 +3,58 @@ from openpyxl import Workbook
 import pdfplumber
 import re
 from datetime import datetime
+import mysql.connector
+
+
+def execute_insert(cursor, invoice_number, invoice_date, file_name, status):
+    sql = "INSERT INTO invoices_records (invoice_number, invoice_date, file_name, status) VALUES (%s, %s, %s, %s);"
+    val = (invoice_number, invoice_date, file_name, status)
+    cursor.execute(sql, val)
+
+
 
 def main():
-    try:
-        directory = 'pdf_invoices'
-        files = os.listdir(directory)
-        files_quantity = len(files)
+    # STARTUP
 
-    except Exception as e:
-        print(f"An error occurred: {e}")
+    # Database connection
+    db = mysql.connector.connect(
+        host="localhost",
+        user="root",
+        password="",
+        database="process_invoices"
+    )
+    cursor = db.cursor()
+    print("---Successfully connected to database. ---") 
+
+
+
+    #Get files from directory
+    directory = 'pdf_invoices'
+    files = os.listdir(directory)
+    files_quantity = len(files)
+
+
 
     if files_quantity == 0:
         raise Exception('No files found in the directory')
 
-    try: 
-        wb = Workbook()
-        ws = wb.active
-        ws.title = 'Invoices Imports'
+    # Create excel fil
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Invoices Imports'
 
-        ws['A1'] = 'Invoice #'
-        ws['B1'] = 'Date'
-        ws['C1'] = 'File Name'
-        ws['D1'] = 'Status'
+    ws['A1'] = 'Invoice #'
+    ws['B1'] = 'Date'
+    ws['C1'] = 'File Name'
+    ws['D1'] = 'Status'
 
-   
 
-        last_empty_line = 1
-        while ws['A' + str(last_empty_line)].value is not None:
-            last_empty_line += 1
 
-    except Exception as e:
-        print(f"Couldn't create Excel file: {e}")
+    last_empty_line = 1
+    while ws['A' + str(last_empty_line)].value is not None:
+        last_empty_line += 1
 
+    # Work 
     for file in files:
         try:
             with pdfplumber.open(directory + "/" + file) as pdf:
@@ -61,28 +81,30 @@ def main():
             ws['C{}'.format(last_empty_line)] = file
             ws['D{}'.format(last_empty_line)] = "Completed"
 
+            execute_insert(cursor, match_number.group(1), match_date.group(1), file,  "completed")
+            db.commit()
+
             last_empty_line += 1
 
         except Exception as e:
             print(f"Error processing file: {e}")
-            ws['D{}'.format(last_empty_line)] = file
+
+            ws['C{}'.format(last_empty_line)] = file
             ws['D{}'.format(last_empty_line)] = "Exception {}".format(e)
+
+            execute_insert(cursor,"N/A", "N/A", file,  "Exception: {}".format(e))
+            db.commit()
+
             last_empty_line += 1
 
-    
-    try:
-        full_now = str(datetime.now()).replace(":", "-")
-        dot_index = full_now.index(".")
-        now = full_now[:dot_index]
+    cursor.close()
+    db.close()
 
-        wb.save("Ivoices - {}.xlsx".format(now))
+    full_now = str(datetime.now()).replace(":", "-")
+    dot_index = full_now.index(".")
+    now = full_now[:dot_index]
 
-    except Exception as e:
-        print(f"It wasn't possible save Excel file: {e}")
-
-        
-
-
+    wb.save("Invoices - {}.xlsx".format(now))
 
 
 if __name__ == "__main__":
